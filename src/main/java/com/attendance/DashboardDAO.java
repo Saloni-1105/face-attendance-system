@@ -36,6 +36,14 @@ public class DashboardDAO {
         return runQuery(sql, 2);
     }
 
+    /** Students absent today with parent email: each row = {roll no, name, parent email}. */
+    public List<String[]> getAbsentWithEmail() {
+        String sql = "SELECT roll_no, name, parent_email FROM students "
+                   + "WHERE id NOT IN (SELECT student_id FROM attendance WHERE att_date = CURDATE()) "
+                   + "ORDER BY roll_no";
+        return runQuery(sql, 3);
+    }
+
     /** Runs a query and returns every row as a String array. */
     private List<String[]> runQuery(String sql, int columns) {
         List<String[]> rows = new ArrayList<>();

@@ -27,7 +27,9 @@ public class Main {
                     String name = sc.nextLine().trim();
                     System.out.print("Roll number: ");
                     String roll = sc.nextLine().trim();
-                    int id = studentDAO.addStudent(name, roll);
+                    System.out.print("Parent email: ");
+                    String parentEmail = sc.nextLine().trim();
+                    int id = studentDAO.addStudent(name, roll, parentEmail);
                     if (id != -1) {
                         System.out.println("Student added with id " + id + ". Opening camera...");
                         new FaceRegistration().capture(id);

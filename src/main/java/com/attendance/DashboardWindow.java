@@ -1,4 +1,3 @@
-
 package com.attendance;
 
 import com.formdev.flatlaf.FlatLightLaf;
@@ -19,6 +18,8 @@ public class DashboardWindow extends JFrame {
     private final JLabel presentLabel = new JLabel("0");
     private final JLabel absentLabel = new JLabel("0");
     private final JLabel statusLabel = new JLabel(" ");
+    private final JButton emailButton = new JButton("Send absent emails");
+    private final JButton manageButton = new JButton("Manage students");
 
     private final DefaultTableModel presentModel = createModel("Roll No", "Name", "Time");
     private final DefaultTableModel absentModel = createModel("Roll No", "Name");
@@ -84,9 +85,16 @@ public class DashboardWindow extends JFrame {
 
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(e -> refresh());
+        emailButton.addActionListener(e -> sendAbsentEmails());
+        manageButton.addActionListener(e -> new ManageStudentsWindow().setVisible(true));
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.add(emailButton);
+        buttons.add(manageButton);
+        buttons.add(refreshButton);
 
         footer.add(statusLabel, BorderLayout.WEST);
-        footer.add(refreshButton, BorderLayout.EAST);
+        footer.add(buttons, BorderLayout.EAST);
         return footer;
     }
 
@@ -149,6 +157,71 @@ public class DashboardWindow extends JFrame {
         for (String[] row : absent) absentModel.addRow(row);
 
         statusLabel.setText("Last updated: " + LocalTime.now().withNano(0));
+    }
+
+    /** Sends an email to the parent of every student who is absent today. */
+    private void sendAbsentEmails() {
+        List<String[]> absent = dao.getAbsentWithEmail();
+        if (absent.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No absent students today.");
+            return;
+        }
+
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Send absence emails to parents of " + absent.size() + " absent student(s)?",
+                "Confirm", JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) return;
+
+        emailButton.setEnabled(false);
+        statusLabel.setText("Sending emails...");
+
+        // Run in the background so the window does not freeze
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() {
+                int sent = 0, noEmail = 0, failed = 0;
+                String today = LocalDate.now().toString();
+                try {
+                    EmailSender sender = new EmailSender();
+                    for (String[] row : absent) {
+                        String roll = row[0];
+                        String name = row[1];
+                        String parentEmail = row[2];
+
+                        if (parentEmail == null || parentEmail.isBlank()) {
+                            noEmail++;
+                            continue;
+                        }
+                        String subject = "Absence notice: " + name + " (" + today + ")";
+                        String body = "Dear Parent,\n\n"
+                                + "This is to inform you that " + name + " (Roll No: " + roll + ") "
+                                + "was marked absent on " + today + ".\n\n"
+                                + "Regards,\nCollege Attendance System";
+                        try {
+                            sender.send(parentEmail, subject, body);
+                            sent++;
+                        } catch (Exception e) {
+                            failed++;
+                            System.out.println("Could not email " + parentEmail + ": " + e.getMessage());
+                        }
+                    }
+                } catch (Exception e) {
+                    return "Could not read config.properties: " + e.getMessage();
+                }
+                return "Emails sent: " + sent + "\nNo parent email saved: " + noEmail + "\nFailed: " + failed;
+            }
+
+            @Override
+            protected void done() {
+                emailButton.setEnabled(true);
+                statusLabel.setText(" ");
+                try {
+                    JOptionPane.showMessageDialog(DashboardWindow.this, get());
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(DashboardWindow.this, "Error: " + e.getMessage());
+                }
+            }
+        }.execute();
     }
 
     /** Call this to open the dashboard window. */

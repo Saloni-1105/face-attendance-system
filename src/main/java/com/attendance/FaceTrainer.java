@@ -19,22 +19,32 @@ public class FaceTrainer {
     public void train() {
         File root = new File("faces");
         File[] studentFolders = root.listFiles(File::isDirectory);
-        if (studentFolders == null || studentFolders.length == 0) {
-            System.out.println("No photos found. Register a student first.");
-            return;
-        }
 
         // Collect every photo and its label (label = student id)
         List<File> files = new ArrayList<>();
         List<Integer> ids = new ArrayList<>();
-        for (File folder : studentFolders) {
-            int id = Integer.parseInt(folder.getName());
-            File[] photos = folder.listFiles((d, n) -> n.endsWith(".jpg"));
-            if (photos == null) continue;
-            for (File photo : photos) {
-                files.add(photo);
-                ids.add(id);
+        if (studentFolders != null) {
+            for (File folder : studentFolders) {
+                int id;
+                try {
+                    id = Integer.parseInt(folder.getName());
+                } catch (NumberFormatException e) {
+                    continue;   // ignore folders that are not student ids
+                }
+                File[] photos = folder.listFiles((d, n) -> n.endsWith(".jpg"));
+                if (photos == null) continue;
+                for (File photo : photos) {
+                    files.add(photo);
+                    ids.add(id);
+                }
             }
+        }
+
+        // No photos left: remove the old model so nobody is recognized
+        if (files.isEmpty()) {
+            new File("model.yml").delete();
+            System.out.println("No photos found. Old model removed.");
+            return;
         }
 
         MatVector images = new MatVector(files.size());
